@@ -2,7 +2,7 @@
 
 Predicts the probability of a **home win, draw or away win** for Premier League matches using two classic models, an **Elo rating system** and a **Dixon-Coles Poisson model**, evaluated with a strict **walk-forward backtest** (every prediction uses only information available before kickoff).
 
-Data: 7,600 matches, seasons 2000-01 to 2019-20, from the open [footballcsv/england](https://github.com/footballcsv/england) dataset. Models are trained from 2000 and tested on **3,800 matches from 2010-11 to 2019-20**.
+Data: 7,600 matches, seasons 2000-01 to 2019-20, from the open [footballcsv/england](https://github.com/footballcsv/england) dataset. The Dixon-Coles strength model uses match-level xG when `data/xg/matches.csv` is present, with goals retained only as a legacy fallback for result-only data and unit tests.
 
 ## Results
 
@@ -40,16 +40,18 @@ E = 1 / (1 + 10^(−(R_home + h − R_away) / 400))
 and after a match, R ← R + K · G · (S − E), where S is 1, ½, 0 for win, draw, loss and G grows with the goal margin. The update is zero-sum, so rating points are only transferred between teams. Ratings are regressed 25% toward the mean at each new season, and promoted teams start below average. The pre-match rating difference is then mapped to home/draw/away probabilities by a multinomial logistic regression, refit before each test season.
 
 ### Dixon-Coles
-Goals are modelled as
+Expected goals are modelled as
 
 - home goals ~ Poisson(λ), λ = exp(γ + attack_home − defence_away)
 - away goals ~ Poisson(μ), μ = exp(attack_away − defence_home)
 
 Independent Poissons misprice low scores, so the joint probability is multiplied by a correction τ(x, y; λ, μ, ρ), equal to 1 − λμρ for 0-0, 1 + λρ for 0-1, 1 + μρ for 1-0, 1 − ρ for 1-1, and 1 otherwise. Parameters maximise the time-weighted log-likelihood
 
-ℓ = Σ φ(tₘ) · [ log τ + log Pois(xₘ; λ) + log Pois(yₘ; μ) ]
+ℓ = Σ φ(tₘ) · [ log τ + log Pois(xG_homeₘ; λ) + log Pois(xG_awayₘ; μ) ]
 
 with φ(t) = exp(−ξ · age), so recent matches count more (ξ = 0.0019 per day, a half-life of about a year), plus a small ridge penalty that shrinks teams with little data toward average. Fitting uses L-BFGS-B. The probability of each result comes from summing the score matrix: home win below the diagonal, draw on it, away win above it.
+
+The xG input is a CSV at `data/xg/matches.csv` with columns `date`, `home`, `away`, `home_xg`, and `away_xg`. It can be generated from the shot-level xG export used by the first project or populated from Understat. Rows are matched to results by date and normalized team names; backtesting fails if the file is present but any match is missing xG.
 
 ### The metric: ranked probability score
 For ordered outcomes (home win < draw < away win),
@@ -71,7 +73,9 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 
 python scripts/download_data.py        # cached under data/raw/
+python scripts/download_odds.py        # run on a laptop; saves data/odds/football_data.csv
 python scripts/run_backtest.py         # about 30 seconds; writes reports/
+python scripts/evaluate_market.py      # market vs model and xG-model/market blends
 python scripts/simulate_season.py 2015 # season simulation (any year 2010-2019)
 python -m pytest
 ```
@@ -88,7 +92,8 @@ reports/        metrics, predictions, simulation tables and figures
 ## Limitations and next steps
 
 - **No bookmaker benchmark.** Closing odds are the standard yardstick for this task and are hard to beat, so I make no claim of beating the market. Adding odds from [football-data.co.uk](https://www.football-data.co.uk) and comparing RPS would be the most informative next step.
-- Only results are used. Combining it with shot-level xG (see the xG project) to rate attack and defence from chance quality should reduce noise.
+- xG coverage and provider calibration determine how much the shot-quality model improves over goals; the repository does not redistribute a third-party shot-level feed.
+- **Bookmaker benchmark.** `scripts/download_odds.py` downloads the Premier League CSVs from football-data.co.uk, preferring closing odds where supplied. `scripts/evaluate_market.py` reports normalized-overround probabilities, Shin probabilities, and Dixon-Coles/market blends at 25%, 50%, and 75% market weight. Run it only after the odds file and `reports/backtest_predictions.csv` exist.
 - Ratings are not adjusted for injuries, squad changes or schedule congestion.
 - Dixon-Coles hyperparameters (ξ, ridge, training window) were set once, not tuned, which would need nested validation.
 - The data stops at 2019-20, and the open dataset's 2020-21 file has no results.
