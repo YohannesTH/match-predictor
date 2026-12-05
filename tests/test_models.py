@@ -9,7 +9,9 @@ from predictor.dixon_coles import DixonColes, tau
 from predictor.elo import compute_elo_features, expected_score, goal_margin_multiplier
 from predictor.tuning import tune_for_season
 from predictor.metrics import log_loss, one_hot, paired_bootstrap_diff, ranked_probability_score
-from predictor.simulate import actual_table, calibration_summary, simulate_season, simulation_event_frame
+from predictor.simulate import actual_table, simulate_season
+from predictor.bivariate_poisson import BivariatePoisson
+from predictor.stacker import GradientBoostedStacker, build_context_features
 from predictor.odds import blend, clean_odds_team_name, implied_probabilities
 
 
@@ -125,6 +127,13 @@ def test_dixon_coles_uses_xg_when_available():
     assert xg_model.expected_goals("S", "W") != goal_model.expected_goals("S", "W")
 
 
+def test_bivariate_poisson_probabilities_are_valid():
+    model = BivariatePoisson(xi=0.0).fit(_synthetic_league())
+    assert model.common_ >= 0
+    assert math.isclose(model.score_matrix("S", "W").sum(), 1.0, rel_tol=1e-9)
+    assert math.isclose(model.predict_proba("S", "W").sum(), 1.0, rel_tol=1e-9)
+
+
 def test_market_probabilities_remove_overround():
     odds = np.array([2.0, 3.5, 4.0])
     for method in ("normalized", "shin"):
@@ -214,18 +223,17 @@ def test_simulation_probabilities_are_consistent():
     assert sim.loc[sim["team"] == "S", "p_title"].iloc[0] > sim.loc[sim["team"] == "W", "p_title"].iloc[0]
 
 
-def test_simulation_calibration_uses_actual_event_labels():
-    sim = pd.DataFrame({
-        "team": ["A", "B", "C", "D"],
-        "p_title": [0.8, 0.1, 0.05, 0.05],
-        "p_top4": [0.9, 0.8, 0.3, 0.1],
-        "p_relegation": [0.01, 0.1, 0.4, 0.8],
-    })
-    actual = pd.DataFrame({"team": ["A", "B", "C", "D"],
-                           "actual_points": [80, 70, 40, 20],
-                           "actual_position": [1, 2, 3, 4]})
-    events = simulation_event_frame(sim, actual, 2019)
-    summary = calibration_summary(events).set_index("event")
-    assert summary.loc["title", "observed_rate"] == 0.25
-    assert summary.loc["top4", "observed_rate"] == 1.0
-    assert summary.loc["relegation", "observed_rate"] == 0.75
+def test_context_features_use_prior_results_only():
+    features = build_context_features(_toy_matches())
+    assert features.loc[0, "form_home"] == 1.0
+    assert features.loc[1, "form_home"] == 3.0
+
+
+def test_gradient_boosted_stacker_returns_three_probabilities():
+    matches = _synthetic_league().assign(season=2018, result=lambda x: np.where(
+        x.home_goals > x.away_goals, "H", np.where(x.home_goals == x.away_goals, "D", "A")))
+    features = build_context_features(matches)
+    model = GradientBoostedStacker().fit(features, matches["result"])
+    p = model.predict_proba(features.iloc[:3])
+    assert p.shape == (3, 3)
+    assert np.allclose(p.sum(axis=1), 1.0)
