@@ -91,7 +91,7 @@ reports/        metrics, predictions, simulation tables and figures
 
 ## Limitations and next steps
 
-- **No bookmaker benchmark.** Closing odds are the standard yardstick for this task and are hard to beat, so I make no claim of beating the market. Adding odds from [football-data.co.uk](https://www.football-data.co.uk) and comparing RPS would be the most informative next step.
+- **Bookmaker benchmark.** Closing odds are the standard yardstick for this task and are hard to beat. The repository now downloads odds from [football-data.co.uk](https://www.football-data.co.uk) and compares normalized and Shin probabilities with the model.
 - xG coverage and provider calibration determine how much the shot-quality model improves over goals; the repository does not redistribute a third-party shot-level feed.
 - **Bookmaker benchmark.** `scripts/download_odds.py` downloads the Premier League CSVs from football-data.co.uk, preferring closing odds where supplied. `scripts/evaluate_market.py` reports normalized-overround probabilities, Shin probabilities, and Dixon-Coles/market blends at 25%, 50%, and 75% market weight. Run it only after the odds file and `reports/backtest_predictions.csv` exist.
 - Ratings are not adjusted for injuries, squad changes or schedule congestion.
