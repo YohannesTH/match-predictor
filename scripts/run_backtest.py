@@ -19,7 +19,8 @@ from predictor.metrics import (  # noqa: E402
     one_hot, paired_bootstrap_diff, ranked_probability_score, summarize,
 )
 
-MODELS = ["Baseline (frequencies)", "Elo + logistic", "Dixon-Coles"]
+MODELS = ["Baseline (frequencies)", "Elo + logistic", "Dixon-Coles",
+          "Bivariate Poisson", "Gradient-boosted stacker"]
 
 
 def main() -> None:
@@ -42,8 +43,8 @@ def main() -> None:
     # Is the difference real? Paired bootstrap over matches.
     rps = {m: ranked_probability_score(get_probs(results, m), obs) for m in MODELS}
     print("\nPaired bootstrap of RPS difference (negative = first model better):")
-    comps = [("Dixon-Coles", "Baseline (frequencies)"), ("Elo + logistic", "Baseline (frequencies)"),
-             ("Dixon-Coles", "Elo + logistic")]
+    comps = [("Dixon-Coles", "Baseline (frequencies)"), ("Bivariate Poisson", "Baseline (frequencies)"),
+             ("Gradient-boosted stacker", "Baseline (frequencies)"), ("Dixon-Coles", "Elo + logistic")]
     diff_rows = []
     for a, b in comps:
         d, lo, hi = paired_bootstrap_diff(rps[a], rps[b])
@@ -66,6 +67,27 @@ def main() -> None:
     fig.tight_layout()
     fig.savefig(FIGURES_DIR / "calibration_home_win.png", dpi=150)
     plt.close(fig)
+
+    # Draw calibration is reported separately because a good average draw rate
+    # can still conceal systematic under- or over-confidence.
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.plot([0, 1], [0, 1], "k--", label="Perfect calibration")
+    y_draw = (results["result"] == "D").astype(int)
+    draw_rows = []
+    for m in MODELS[1:]:
+        frac, pred = calibration_curve(y_draw, get_probs(results, m)[:, 1], n_bins=8, strategy="quantile")
+        ax.plot(pred, frac, marker="o", label=m)
+        for bin_no, (expected, observed) in enumerate(zip(pred, frac), start=1):
+            draw_rows.append({"model": m, "bin": bin_no, "predicted_draw": expected,
+                              "observed_draw": observed})
+    ax.set_xlabel("Predicted P(draw)")
+    ax.set_ylabel("Observed draw rate")
+    ax.set_title("Draw calibration, out-of-sample")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(FIGURES_DIR / "calibration_draw.png", dpi=150)
+    plt.close(fig)
+    pd.DataFrame(draw_rows).to_csv(REPORTS_DIR / "draw_calibration.csv", index=False)
 
     # RPS by season
     by_season = pd.DataFrame({m: pd.Series(rps[m], index=results.index) for m in MODELS})
