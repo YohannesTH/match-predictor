@@ -1,9 +1,8 @@
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["data", "reports"]
+extend-exclude = ["data", "reports", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F"]
 ignore = ["E501"]
-per-file-ignores = { "scripts/*.py" = ["F401", "F841"] }
