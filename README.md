@@ -76,7 +76,8 @@ python scripts/download_data.py        # cached under data/raw/
 python scripts/download_odds.py        # run on a laptop; saves data/odds/football_data.csv
 python scripts/run_backtest.py         # nested tuning + backtest; writes reports/
 python scripts/evaluate_market.py      # market vs model and xG-model/market blends
-python scripts/simulate_season.py 2015 # season simulation (any year 2010-2019)
+python scripts/simulate_season.py 2015 # one pre-season simulation
+python scripts/simulate_season.py --validate # all 10 test seasons + calibration
 python -m pytest
 ```
 
@@ -96,4 +97,5 @@ reports/        metrics, predictions, simulation tables and figures
 - **Bookmaker benchmark.** `scripts/download_odds.py` downloads the Premier League CSVs from football-data.co.uk, preferring closing odds where supplied. `scripts/evaluate_market.py` reports normalized-overround probabilities, Shin probabilities, and Dixon-Coles/market blends at 25%, 50%, and 75% market weight. Run it only after the odds file and `reports/backtest_predictions.csv` exist.
 - Ratings are not adjusted for injuries, squad changes or schedule congestion.
 - Hyperparameters are selected with nested walk-forward validation using only seasons before each outer test season. The candidate scores are saved in `reports/hyperparameter_tuning.csv`, with the ξ diagnostic at `reports/figures/rps_against_xi.png`.
+- The season simulator can be validated over all ten test seasons with `python scripts/simulate_season.py --validate`. It writes event-level calibration metrics to `reports/simulation_calibration.csv`, season summaries to `reports/simulation_validation.csv`, and a reliability diagram to `reports/figures/simulation_calibration.png`.
 - The data stops at 2019-20, and the open dataset's 2020-21 file has no results.
