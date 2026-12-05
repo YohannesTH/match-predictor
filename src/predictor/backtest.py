@@ -7,6 +7,8 @@ import pandas as pd
 from .config import FIRST_TEST_SEASON, OUTCOMES
 from .dixon_coles import DixonColes
 from .elo import EloModel, compute_elo_features
+from .bivariate_poisson import BivariatePoisson
+from .stacker import GradientBoostedStacker, build_context_features
 
 TRAIN_WINDOW_DAYS = 3 * 365   # Dixon-Coles trains on the previous three years
 
@@ -34,10 +36,12 @@ def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
             raise ValueError("xG is missing for one or more matches; complete the xG file before backtesting")
     test = matches[matches["season"] >= first_test].copy()
 
-    models = ["Baseline (frequencies)", "Elo + logistic", "Dixon-Coles"]
+    models = ["Baseline (frequencies)", "Elo + logistic", "Dixon-Coles",
+              "Bivariate Poisson", "Gradient-boosted stacker"]
     preds = {m: np.zeros((len(test), 3)) for m in models}
     pos = {i: k for k, i in enumerate(test.index)}
     tuning_rows = []
+    context = build_context_features(matches)
 
     for season in sorted(test["season"].unique()):
         if tune:
@@ -60,13 +64,22 @@ def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
         elo_model = EloModel().fit(elo.loc[past.index, "elo_diff"], past["result"])
         preds["Elo + logistic"][rows] = elo_model.predict_proba(elo.loc[season_idx, "elo_diff"])
 
+        stacker = GradientBoostedStacker().fit(
+            context.loc[past.index], past["result"]
+        )
+        stacker_features = context.loc[season_idx].copy()
+        stacker_features["elo_diff"] = elo.loc[season_idx, "elo_diff"].to_numpy()
+        preds["Gradient-boosted stacker"][rows] = stacker.predict_proba(stacker_features)
+
         for block in month_blocks(matches.loc[season_idx]):
             block_start = block["date"].min()
             train = matches[(matches["date"] < block_start)
                             & (matches["date"] >= block_start - pd.Timedelta(days=dc_params["window_years"] * 365))]
             dc = DixonColes(xi=dc_params["xi"], ridge=dc_params["ridge"]).fit(train, as_of=block_start)
+            bp = BivariatePoisson(xi=dc_params["xi"], ridge=dc_params["ridge"]).fit(train, as_of=block_start)
             for i, m in block.iterrows():
                 preds["Dixon-Coles"][pos[i]] = dc.predict_proba(m["home"], m["away"])
+                preds["Bivariate Poisson"][pos[i]] = bp.predict_proba(m["home"], m["away"])
         if verbose:
             print(f"  backtested season {season}-{str(season + 1)[-2:]}", flush=True)
 

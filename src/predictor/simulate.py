@@ -74,34 +74,3 @@ def preseason_model(matches: pd.DataFrame, season: int) -> tuple[DixonColes, pd.
     return DixonColes().fit(train, as_of=start), fixtures
 
 
-def simulation_event_frame(simulation: pd.DataFrame, actual: pd.DataFrame,
-                           season: int) -> pd.DataFrame:
-    """Join simulated event probabilities to actual title/top-four/relegation labels."""
-    frame = simulation.merge(actual, on="team", validate="one_to_one").copy()
-    frame["season"] = season
-    frame["actual_title"] = (frame["actual_position"] == 1).astype(int)
-    frame["actual_top4"] = (frame["actual_position"] <= 4).astype(int)
-    frame["actual_relegation"] = (frame["actual_position"] > len(frame) - 3).astype(int)
-    return frame
-
-
-def calibration_summary(events: pd.DataFrame) -> pd.DataFrame:
-    """Return Brier/log-loss and observed-vs-predicted rates for simulation events."""
-    rows = []
-    for event, probability, observed in (
-        ("title", "p_title", "actual_title"),
-        ("top4", "p_top4", "actual_top4"),
-        ("relegation", "p_relegation", "actual_relegation"),
-    ):
-        p = events[probability].to_numpy(dtype=float)
-        y = events[observed].to_numpy(dtype=float)
-        rows.append({
-            "event": event,
-            "n_team_seasons": len(events),
-            "mean_predicted": p.mean(),
-            "observed_rate": y.mean(),
-            "brier": np.mean((p - y) ** 2),
-            "log_loss": -np.mean(y * np.log(np.clip(p, 1e-12, 1))
-                              + (1 - y) * np.log(np.clip(1 - p, 1e-12, 1))),
-        })
-    return pd.DataFrame(rows)
