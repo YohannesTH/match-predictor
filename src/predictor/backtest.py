@@ -25,20 +25,31 @@ def month_blocks(season_matches: pd.DataFrame):
 
 
 def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
-                 verbose: bool = True) -> pd.DataFrame:
+                 verbose: bool = True, tune: bool = True,
+                 tuning_report: str | None = None) -> pd.DataFrame:
     """Return the test matches with predicted probabilities from each model."""
     matches = matches.sort_values("date").reset_index(drop=True)
     if {"home_xg", "away_xg"}.issubset(matches.columns):
         if matches[["home_xg", "away_xg"]].isna().any().any():
             raise ValueError("xG is missing for one or more matches; complete the xG file before backtesting")
-    elo = compute_elo_features(matches)
     test = matches[matches["season"] >= first_test].copy()
 
     models = ["Baseline (frequencies)", "Elo + logistic", "Dixon-Coles"]
     preds = {m: np.zeros((len(test), 3)) for m in models}
     pos = {i: k for k, i in enumerate(test.index)}
+    tuning_rows = []
 
     for season in sorted(test["season"].unique()):
+        if tune:
+            from .tuning import tune_for_season
+            dc_params, elo_params, tuning = tune_for_season(matches, season)
+            tuning_rows.append(tuning)
+        else:
+            from .dixon_coles import DEFAULT_RIDGE, DEFAULT_XI
+            from .elo import HOME_ADVANTAGE, K_FACTOR
+            dc_params = {"xi": DEFAULT_XI, "ridge": DEFAULT_RIDGE, "window_years": 3}
+            elo_params = {"k_factor": K_FACTOR, "home_advantage": HOME_ADVANTAGE}
+        elo = compute_elo_features(matches, **elo_params)
         season_idx = test.index[test["season"] == season]
         season_start = matches.loc[season_idx, "date"].min()
         past = matches[matches["date"] < season_start]
@@ -52,8 +63,8 @@ def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
         for block in month_blocks(matches.loc[season_idx]):
             block_start = block["date"].min()
             train = matches[(matches["date"] < block_start)
-                            & (matches["date"] >= block_start - pd.Timedelta(days=TRAIN_WINDOW_DAYS))]
-            dc = DixonColes().fit(train, as_of=block_start)
+                            & (matches["date"] >= block_start - pd.Timedelta(days=dc_params["window_years"] * 365))]
+            dc = DixonColes(xi=dc_params["xi"], ridge=dc_params["ridge"]).fit(train, as_of=block_start)
             for i, m in block.iterrows():
                 preds["Dixon-Coles"][pos[i]] = dc.predict_proba(m["home"], m["away"])
         if verbose:
@@ -63,6 +74,8 @@ def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
     for name, p in preds.items():
         for k, o in enumerate(OUTCOMES):
             out[f"{name}|{o}"] = p[:, k]
+    if tuning_report and tuning_rows:
+        pd.concat(tuning_rows, ignore_index=True).to_csv(tuning_report, index=False)
     return out
 
 

@@ -33,7 +33,9 @@ def goal_margin_multiplier(goal_diff: int) -> float:
     return (11 + g) / 8.0
 
 
-def compute_elo_features(matches: pd.DataFrame) -> pd.DataFrame:
+def compute_elo_features(matches: pd.DataFrame, k_factor: float = K_FACTOR,
+                          home_advantage: float = HOME_ADVANTAGE,
+                          season_regression: float = SEASON_REGRESSION) -> pd.DataFrame:
     """Walk through matches in date order and record PRE-match ratings (no leakage)."""
     ratings: dict[str, float] = {}
     rows = []
@@ -42,7 +44,7 @@ def compute_elo_features(matches: pd.DataFrame) -> pd.DataFrame:
     for m in matches.itertuples(index=False):
         if m.season != last_season and last_season is not None:
             mean = np.mean(list(ratings.values()))
-            ratings = {t: r + SEASON_REGRESSION * (mean - r) for t, r in ratings.items()}
+            ratings = {t: r + season_regression * (mean - r) for t, r in ratings.items()}
         last_season = m.season
 
         # Everyone starts level in the first season; later newcomers are promoted sides.
@@ -51,14 +53,14 @@ def compute_elo_features(matches: pd.DataFrame) -> pd.DataFrame:
         r_a = ratings.setdefault(m.away, start)
         rows.append((r_h, r_a))
 
-        e_h = expected_score(r_h, r_a)
+        e_h = expected_score(r_h, r_a, home_advantage)
         s_h = 1.0 if m.home_goals > m.away_goals else 0.5 if m.home_goals == m.away_goals else 0.0
-        delta = K_FACTOR * goal_margin_multiplier(m.home_goals - m.away_goals) * (s_h - e_h)
+        delta = k_factor * goal_margin_multiplier(m.home_goals - m.away_goals) * (s_h - e_h)
         ratings[m.home] = r_h + delta
         ratings[m.away] = r_a - delta
 
     out = pd.DataFrame(rows, columns=["elo_home", "elo_away"], index=matches.index)
-    out["elo_diff"] = out["elo_home"] + HOME_ADVANTAGE - out["elo_away"]
+    out["elo_diff"] = out["elo_home"] + home_advantage - out["elo_away"]
     return out
 
 
