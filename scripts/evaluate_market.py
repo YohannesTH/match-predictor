@@ -6,8 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import pandas as pd
 from predictor.config import ODDS_DIR, REPORTS_DIR
-from predictor.data import load_matches
-from predictor.metrics import one_hot, ranked_probability_score, summarize
+from predictor.metrics import summarize
 from predictor.odds import blend, clean_odds_team_name
 
 
@@ -19,7 +18,6 @@ def main() -> None:
     keys = ["date", "home", "away"]
     results = predictions.merge(odds[keys + [c for c in odds if c.startswith("market_")]],
                                 on=keys, how="inner", validate="one_to_one")
-    obs = one_hot(results["result"])
     dc = results[["Dixon-Coles|H", "Dixon-Coles|D", "Dixon-Coles|A"]].to_numpy()
     market = results[["market_shin|H", "market_shin|D", "market_shin|A"]].to_numpy()
     rows = [
