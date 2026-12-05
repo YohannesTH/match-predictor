@@ -74,7 +74,7 @@ pip install -r requirements.txt
 
 python scripts/download_data.py        # cached under data/raw/
 python scripts/download_odds.py        # run on a laptop; saves data/odds/football_data.csv
-python scripts/run_backtest.py         # about 30 seconds; writes reports/
+python scripts/run_backtest.py         # nested tuning + backtest; writes reports/
 python scripts/evaluate_market.py      # market vs model and xG-model/market blends
 python scripts/simulate_season.py 2015 # season simulation (any year 2010-2019)
 python -m pytest
@@ -95,5 +95,5 @@ reports/        metrics, predictions, simulation tables and figures
 - xG coverage and provider calibration determine how much the shot-quality model improves over goals; the repository does not redistribute a third-party shot-level feed.
 - **Bookmaker benchmark.** `scripts/download_odds.py` downloads the Premier League CSVs from football-data.co.uk, preferring closing odds where supplied. `scripts/evaluate_market.py` reports normalized-overround probabilities, Shin probabilities, and Dixon-Coles/market blends at 25%, 50%, and 75% market weight. Run it only after the odds file and `reports/backtest_predictions.csv` exist.
 - Ratings are not adjusted for injuries, squad changes or schedule congestion.
-- Dixon-Coles hyperparameters (ξ, ridge, training window) were set once, not tuned, which would need nested validation.
+- Hyperparameters are selected with nested walk-forward validation using only seasons before each outer test season. The candidate scores are saved in `reports/hyperparameter_tuning.csv`, with the ξ diagnostic at `reports/figures/rps_against_xi.png`.
 - The data stops at 2019-20, and the open dataset's 2020-21 file has no results.
