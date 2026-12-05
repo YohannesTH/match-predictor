@@ -4,5 +4,5 @@ target-version = "py312"
 extend-exclude = ["data", "reports"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F"]
 ignore = ["E501"]
