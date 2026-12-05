@@ -1,0 +1,4 @@
+event,n_team_seasons,mean_predicted,observed_rate,brier,log_loss
+title,200,0.05,0.05,0.043,0.1596
+top4,200,0.2,0.2,0.0814,0.2489
+relegation,200,0.15,0.15,0.105,0.3109
