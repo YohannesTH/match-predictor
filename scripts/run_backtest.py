@@ -1,4 +1,5 @@
 """Walk-forward backtest of all models; writes metrics, predictions and figures."""
+# This legacy script remains available for the full research backtest.
 import sys
 from pathlib import Path
 
