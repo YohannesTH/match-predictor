@@ -9,7 +9,7 @@ from predictor.dixon_coles import DixonColes, tau
 from predictor.elo import compute_elo_features, expected_score, goal_margin_multiplier
 from predictor.tuning import tune_for_season
 from predictor.metrics import log_loss, one_hot, paired_bootstrap_diff, ranked_probability_score
-from predictor.simulate import actual_table, simulate_season
+from predictor.simulate import actual_table, calibration_summary, simulate_season, simulation_event_frame
 from predictor.odds import blend, clean_odds_team_name, implied_probabilities
 
 
@@ -212,3 +212,20 @@ def test_simulation_probabilities_are_consistent():
     sim = simulate_season(model, fixtures, n_sims=2000)
     assert math.isclose(sim["p_title"].sum(), 1.0, rel_tol=1e-9)
     assert sim.loc[sim["team"] == "S", "p_title"].iloc[0] > sim.loc[sim["team"] == "W", "p_title"].iloc[0]
+
+
+def test_simulation_calibration_uses_actual_event_labels():
+    sim = pd.DataFrame({
+        "team": ["A", "B", "C", "D"],
+        "p_title": [0.8, 0.1, 0.05, 0.05],
+        "p_top4": [0.9, 0.8, 0.3, 0.1],
+        "p_relegation": [0.01, 0.1, 0.4, 0.8],
+    })
+    actual = pd.DataFrame({"team": ["A", "B", "C", "D"],
+                           "actual_points": [80, 70, 40, 20],
+                           "actual_position": [1, 2, 3, 4]})
+    events = simulation_event_frame(sim, actual, 2019)
+    summary = calibration_summary(events).set_index("event")
+    assert summary.loc["title", "observed_rate"] == 0.25
+    assert summary.loc["top4", "observed_rate"] == 1.0
+    assert summary.loc["relegation", "observed_rate"] == 0.75
