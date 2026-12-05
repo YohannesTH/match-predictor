@@ -1,5 +1,7 @@
 # Premier League Match Outcome Predictor
 
+[![CI](https://github.com/YohannesTH/match-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/YohannesTH/match-predictor/actions/workflows/ci.yml)
+
 Predicts the probability of a **home win, draw or away win** for Premier League matches using two classic models, an **Elo rating system** and a **Dixon-Coles Poisson model**, evaluated with a strict **walk-forward backtest** (every prediction uses only information available before kickoff).
 
 Data: 7,600 matches, seasons 2000-01 to 2019-20, from the open [footballcsv/england](https://github.com/footballcsv/england) dataset. The Dixon-Coles strength model uses match-level xG when `data/xg/matches.csv` is present, with goals retained only as a legacy fallback for result-only data and unit tests.
@@ -78,13 +80,19 @@ python scripts/run_backtest.py         # nested tuning + backtest; writes report
 python scripts/evaluate_market.py      # market vs model and xG-model/market blends
 python scripts/simulate_season.py 2015 # one pre-season simulation
 python -m pytest
+python predict.py Arsenal Chelsea
+streamlit run app.py
 ```
+
+For common development commands, use `make check`, `make backtest`, `make predict`, or `make app`.
 
 ## Project structure
 
 ```
 src/predictor/  data, elo, dixon_coles, metrics, backtest, simulate
 scripts/        download_data.py, run_backtest.py, simulate_season.py
+predict.py      command-line fixture prediction
+app.py          Streamlit fixture dashboard
 tests/          unit tests
 reports/        metrics, predictions, simulation tables and figures
 ```
