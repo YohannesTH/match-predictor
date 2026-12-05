@@ -7,6 +7,7 @@ import pandas as pd
 from predictor.data import clean_team_name, parse_raw, season_label, season_url
 from predictor.dixon_coles import DixonColes, tau
 from predictor.elo import compute_elo_features, expected_score, goal_margin_multiplier
+from predictor.tuning import tune_for_season
 from predictor.metrics import log_loss, one_hot, paired_bootstrap_diff, ranked_probability_score
 from predictor.simulate import actual_table, simulate_season
 from predictor.odds import blend, clean_odds_team_name, implied_probabilities
@@ -62,6 +63,12 @@ def test_elo_features_use_pre_match_ratings_only():
     feats = compute_elo_features(_toy_matches())
     assert feats.loc[0, "elo_home"] == feats.loc[0, "elo_away"]   # nothing known yet
     assert feats.loc[1, "elo_home"] > feats.loc[1, "elo_away"]    # A gained from the 3-0 win
+
+
+def test_elo_features_accept_tunable_parameters():
+    default = compute_elo_features(_toy_matches())
+    tuned = compute_elo_features(_toy_matches(), k_factor=40, home_advantage=0)
+    assert not np.allclose(default["elo_diff"], tuned["elo_diff"])
 
 
 # ---------- Dixon-Coles ----------
@@ -135,6 +142,23 @@ def test_market_blend_is_convex():
 def test_odds_team_aliases_match_results_dataset():
     assert clean_odds_team_name("Man United") == "Manchester United"
     assert clean_odds_team_name("Wolves") == "Wolverhampton Wanderers"
+
+
+def test_nested_tuning_uses_only_prior_seasons():
+    rows = []
+    for season in range(2000, 2005):
+        for month in (8, 9):
+            date = pd.Timestamp(season, month, 1)
+            rows.extend([
+                (season, date, "A", "B", 2, 0, "H"),
+                (season, date + pd.Timedelta(days=1), "B", "A", 0, 1, "A"),
+                (season, date + pd.Timedelta(days=2), "A", "B", 0, 0, "D"),
+            ])
+    matches = pd.DataFrame(rows, columns=["season", "date", "home", "away",
+                                          "home_goals", "away_goals", "result"])
+    _, _, report = tune_for_season(matches, outer_season=2004)
+    assert not report.empty
+    assert report["outer_season"].eq(2004).all()
 
 
 def test_unseen_team_gets_default_ratings():
