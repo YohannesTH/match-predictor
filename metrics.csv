@@ -1,0 +1,4 @@
+model,rps,log_loss,brier,accuracy
+Baseline (frequencies),0.2287,1.0646,0.6431,0.4571
+Elo + logistic,0.1984,0.9768,0.5797,0.5374
+Dixon-Coles,0.1982,0.975,0.5792,0.5316
