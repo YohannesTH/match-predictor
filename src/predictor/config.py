@@ -5,6 +5,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw"
 REPORTS_DIR = ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
+XG_DIR = ROOT / "data" / "xg"
+XG_MATCHES_PATH = XG_DIR / "matches.csv"
 
 BASE_URL = "https://raw.githubusercontent.com/footballcsv/england/master"
 FIRST_SEASON = 2000   # season 2000-01

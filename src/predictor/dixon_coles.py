@@ -57,15 +57,24 @@ class DixonColes:
         return -np.sum(w * ll) + penalty
 
     def fit(self, matches: pd.DataFrame, as_of: pd.Timestamp | None = None) -> "DixonColes":
-        """Fit on `matches`, weighting each by exp(-xi * days before `as_of`)."""
+        """Fit on xG when available, otherwise use goals for legacy data.
+
+        Match frames produced by :func:`predictor.data.load_matches` use
+        ``home_xg`` and ``away_xg`` when an xG file is present. Keeping the
+        goals fallback makes the model and its mathematical unit tests usable
+        with old result-only frames, but production backtests should provide xG.
+        """
         as_of = as_of or matches["date"].max()
         self.teams_ = sorted(set(matches["home"]) | set(matches["away"]))
         idx = {t: i for i, t in enumerate(self.teams_)}
         n = len(self.teams_)
         hi = matches["home"].map(idx).to_numpy()
         ai = matches["away"].map(idx).to_numpy()
-        x = matches["home_goals"].to_numpy(dtype=float)
-        y = matches["away_goals"].to_numpy(dtype=float)
+        value_columns = ("home_xg", "away_xg") if {"home_xg", "away_xg"}.issubset(matches.columns) else ("home_goals", "away_goals")
+        x = matches[value_columns[0]].to_numpy(dtype=float)
+        y = matches[value_columns[1]].to_numpy(dtype=float)
+        if not np.isfinite(x).all() or not np.isfinite(y).all():
+            raise ValueError("xG values must be finite for every training match")
         age = (as_of - matches["date"]).dt.days.clip(lower=0).to_numpy()
         w = np.exp(-self.xi * age)
 

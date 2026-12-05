@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import BASE_URL, FIRST_SEASON, LAST_SEASON, RAW_DIR
+from .config import BASE_URL, FIRST_SEASON, LAST_SEASON, RAW_DIR, XG_MATCHES_PATH
 
 
 def season_label(start_year: int) -> str:
@@ -60,7 +60,25 @@ def load_season(start_year: int, cache_dir: Path = RAW_DIR) -> pd.DataFrame:
 
 
 def load_matches(first: int = FIRST_SEASON, last: int = LAST_SEASON) -> pd.DataFrame:
-    """All matches from `first` to `last` (start years), sorted chronologically."""
+    """All matches, optionally enriched with precomputed match-level xG.
+
+    The xG file is intentionally separate from the result download because xG
+    is not part of the footballcsv schema. It must contain ``date``, ``home``,
+    ``away``, ``home_xg`` and ``away_xg`` columns. A missing file is allowed so
+    the historical results-only tests and data workflow remain usable.
+    """
     frames = [load_season(y) for y in range(first, last + 1)]
     matches = pd.concat(frames, ignore_index=True)
-    return matches.sort_values(["date", "home"]).reset_index(drop=True)
+    matches = matches.sort_values(["date", "home"]).reset_index(drop=True)
+    if XG_MATCHES_PATH.exists():
+        xg = pd.read_csv(XG_MATCHES_PATH)
+        required = {"date", "home", "away", "home_xg", "away_xg"}
+        missing = required - set(xg.columns)
+        if missing:
+            raise ValueError(f"xG file is missing required columns: {sorted(missing)}")
+        xg["date"] = pd.to_datetime(xg["date"])
+        xg["home"] = xg["home"].map(clean_team_name)
+        xg["away"] = xg["away"].map(clean_team_name)
+        xg = xg[["date", "home", "away", "home_xg", "away_xg"]]
+        matches = matches.merge(xg, on=["date", "home", "away"], how="left", validate="one_to_one")
+    return matches

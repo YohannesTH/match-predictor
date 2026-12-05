@@ -28,6 +28,9 @@ def run_backtest(matches: pd.DataFrame, first_test: int = FIRST_TEST_SEASON,
                  verbose: bool = True) -> pd.DataFrame:
     """Return the test matches with predicted probabilities from each model."""
     matches = matches.sort_values("date").reset_index(drop=True)
+    if {"home_xg", "away_xg"}.issubset(matches.columns):
+        if matches[["home_xg", "away_xg"]].isna().any().any():
+            raise ValueError("xG is missing for one or more matches; complete the xG file before backtesting")
     elo = compute_elo_features(matches)
     test = matches[matches["season"] >= first_test].copy()
 
