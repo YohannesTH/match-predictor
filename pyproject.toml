@@ -6,3 +6,4 @@ extend-exclude = ["data", "reports"]
 [tool.ruff.lint]
 select = ["E", "F"]
 ignore = ["E501"]
+per-file-ignores = { "scripts/*.py" = ["F401", "F841"] }
