@@ -43,8 +43,6 @@ class BivariatePoisson:
             l1 = np.exp(gamma + attack[home] - defence[away])
             l2 = np.exp(attack[away] - defence[home])
             l3 = np.exp(log_common)
-            ll = sum(self._log_pmf(int(x), int(y), a, b, c)
-                     for x, y, a, b, c in zip(hg, ag, l1, l2, np.full(len(l1), l3)))
             penalty = self.ridge * (np.sum(attack[1:] ** 2) + np.sum(defence[1:] ** 2))
             return -float(np.dot(weights, np.array([
                 self._log_pmf(int(x), int(y), a, b, l3)

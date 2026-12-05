@@ -11,8 +11,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
-from .backtest import TRAIN_WINDOW_DAYS, month_blocks
-from .config import OUTCOMES
+from .backtest import month_blocks
 from .dixon_coles import DEFAULT_RIDGE, DEFAULT_XI, DixonColes
 from .elo import HOME_ADVANTAGE, K_FACTOR, EloModel, compute_elo_features
 from .metrics import one_hot, ranked_probability_score
